@@ -6,7 +6,7 @@ import mongoose from 'mongoose';
  */
 export const connectDB = async (retries = 5) => {
   try {
-    await mongoose.connect(process.env.MONGODB_URI, {
+    await mongoose.connect(process.env.MONGO_URI || process.env.MONGODB_URI, {
       useNewUrlParser: true,
       useUnifiedTopology: true,
       serverSelectionTimeoutMS: 5000,

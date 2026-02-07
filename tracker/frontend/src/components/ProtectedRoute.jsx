@@ -1,17 +1,17 @@
-import { Navigate } from 'react-router-dom';
+import { Navigate, Outlet } from 'react-router-dom';
 import { useAuthStore } from '../store/store';
 
-/**
- * Protected route component - redirects to login if not authenticated
- */
 function ProtectedRoute() {
+
   const { token } = useAuthStore();
-  
+
+  // Not logged in → go to login
   if (!token) {
     return <Navigate to="/login" replace />;
   }
 
-  return null;
+  // Logged in → render page
+  return <Outlet />;
 }
 
 export default ProtectedRoute;

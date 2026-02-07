@@ -1,276 +1,361 @@
 import { create } from 'zustand';
 import { authAPI, asteroidAPI, watchlistAPI, alertAPI } from '../services/api';
 
-/**
- * Auth Store - Manages user authentication state
- */
-export const useAuthStore = create((set) => ({
+//////////////////////////////////////////////////////
+// ✅ AUTH STORE
+//////////////////////////////////////////////////////
+
+export const useAuthStore = create((set, get) => ({
   user: null,
   token: localStorage.getItem('token') || null,
   isLoading: false,
   error: null,
 
-  setUser: (user) => set({ user }),
   setToken: (token) => {
-    if (token) {
-      localStorage.setItem('token', token);
-    } else {
-      localStorage.removeItem('token');
-    }
+    if (token) localStorage.setItem('token', token);
+    else localStorage.removeItem('token');
+
     set({ token });
   },
 
+  //////////////////////////////////////////////////////
+  // REGISTER
+  //////////////////////////////////////////////////////
   register: async (username, email, password, confirmPassword) => {
+
     set({ isLoading: true, error: null });
+
     try {
-      const response = await authAPI.register({ username, email, password, confirmPassword });
+
+      const res = await authAPI.register({
+        username,
+        email,
+        password,
+        confirmPassword
+      });
+
+      const token =
+        res.data?.token ||
+        res.data?.accessToken ||
+        res.data?.data?.token;
+
+      if (!token) throw new Error("Token not found");
+
+      get().setToken(token);
+
       set({
-        user: response.data.user,
-        token: response.data.token,
+        user: res.data?.user || res.data?.data?.user || null,
         isLoading: false
       });
-      localStorage.setItem('token', response.data.token);
-      return response.data;
-    } catch (error) {
-      const message = error.response?.data?.error || 'Registration failed';
-      set({ error: message, isLoading: false });
-      throw error;
+
+      return res.data;
+
+    } catch (err) {
+
+      const msg =
+        err.response?.data?.error ||
+        err.message ||
+        "Registration failed";
+
+      set({ error: msg, isLoading: false });
+
+      throw new Error(msg);
     }
   },
 
+  //////////////////////////////////////////////////////
+  // LOGIN
+  //////////////////////////////////////////////////////
   login: async (email, password) => {
+
     set({ isLoading: true, error: null });
+
     try {
-      const response = await authAPI.login({ email, password });
+
+      const res = await authAPI.login({ email, password });
+
+      const token =
+        res.data?.token ||
+        res.data?.accessToken ||
+        res.data?.data?.token;
+
+      if (!token) throw new Error("Token not found");
+
+      get().setToken(token);
+
       set({
-        user: response.data.user,
-        token: response.data.token,
+        user: res.data?.user || res.data?.data?.user || null,
         isLoading: false
       });
-      localStorage.setItem('token', response.data.token);
-      return response.data;
-    } catch (error) {
-      const message = error.response?.data?.error || 'Login failed';
-      set({ error: message, isLoading: false });
-      throw error;
+
+      return res.data;
+
+    } catch (err) {
+
+      const msg =
+        err.response?.data?.error ||
+        err.message ||
+        "Login failed";
+
+      set({ error: msg, isLoading: false });
+
+      throw new Error(msg);
     }
   },
 
-  logout: () => {
-    localStorage.removeItem('token');
-    set({ user: null, token: null, error: null });
-  },
-
+  //////////////////////////////////////////////////////
+  // AUTO LOGIN
+  //////////////////////////////////////////////////////
   fetchCurrentUser: async () => {
-    set({ isLoading: true });
+
+    const token = localStorage.getItem('token');
+    if (!token) return null;
+
     try {
-      const response = await authAPI.getCurrentUser();
-      set({ user: response.data.user, isLoading: false });
-      return response.data.user;
-    } catch (error) {
-      set({ isLoading: false, error: null });
+
+      const res = await authAPI.getCurrentUser();
+
+      set({
+        user: res.data?.user || null,
+        isLoading: false
+      });
+
+      return res.data?.user;
+
+    } catch {
+
+      localStorage.removeItem('token');
+
+      set({
+        user: null,
+        token: null,
+        isLoading: false
+      });
+
       return null;
     }
+  },
+
+  //////////////////////////////////////////////////////
+  // LOGOUT
+  //////////////////////////////////////////////////////
+  logout: () => {
+
+    localStorage.removeItem('token');
+
+    set({
+      user: null,
+      token: null,
+      error: null
+    });
   }
 }));
 
-/**
- * Asteroid Store - Manages asteroid data and search
- */
+
+//////////////////////////////////////////////////////
+// ✅ ASTEROID STORE ⭐ MOST IMPORTANT
+//////////////////////////////////////////////////////
+
 export const useAsteroidStore = create((set) => ({
   asteroids: [],
   upcomingApproaches: [],
   hazardousAsteroids: [],
-  selectedAsteroid: null,
+  stats: {
+    total: 0,
+    hazardous: 0,
+    safe: 0,
+    averageRiskScore: 0
+  },
   isLoading: false,
   error: null,
-  stats: null,
 
-  setSelectedAsteroid: (asteroid) => set({ selectedAsteroid: asteroid }),
-
-  fetchUpcomingApproaches: async (limit = 20) => {
-    set({ isLoading: true, error: null });
-    try {
-      const response = await asteroidAPI.getUpcoming(limit);
-      set({ upcomingApproaches: response.data.approaches, isLoading: false });
-      return response.data.approaches;
-    } catch (error) {
-      set({ error: error.message, isLoading: false });
-    }
-  },
-
-  fetchHazardousAsteroids: async (limit = 50) => {
-    set({ isLoading: true, error: null });
-    try {
-      const response = await asteroidAPI.getHazardous(limit);
-      set({ hazardousAsteroids: response.data.asteroids, isLoading: false });
-      return response.data.asteroids;
-    } catch (error) {
-      set({ error: error.message, isLoading: false });
-    }
-  },
-
+  //////////////////////////////////////////////////////
+  // 🚀 SEARCH (THIS FIXES YOUR BUTTON)
+  //////////////////////////////////////////////////////
   searchAsteroids: async (query, filters = {}) => {
+
+    if (!query) return;
+
     set({ isLoading: true, error: null });
+
     try {
-      const response = await asteroidAPI.search(query, filters);
-      set({ asteroids: response.data.results, isLoading: false });
-      return response.data.results;
-    } catch (error) {
-      set({ error: error.message, isLoading: false });
+
+      const res = await asteroidAPI.search(query, filters);
+
+      console.log("SEARCH RESPONSE:", res.data); // remove later
+
+      set({
+        asteroids:
+          res.data?.results ||
+          res.data?.asteroids ||
+          [],
+        isLoading: false
+      });
+
+    } catch (err) {
+
+      console.error("SEARCH ERROR:", err);
+
+      set({
+        asteroids: [],
+        isLoading: false,
+        error: "Search failed"
+      });
     }
   },
 
-  fetchAsteroidStats: async () => {
+  //////////////////////////////////////////////////////
+  // UPCOMING
+  //////////////////////////////////////////////////////
+  fetchUpcomingApproaches: async (limit = 10) => {
+
+    set({ isLoading: true });
+
     try {
-      const response = await asteroidAPI.getStats();
-      set({ stats: response.data.stats });
-      return response.data.stats;
-    } catch (error) {
-      console.error('Failed to fetch stats:', error);
+
+      const res = await asteroidAPI.getUpcoming(limit);
+
+      set({
+        upcomingApproaches: res.data?.approaches ?? [],
+        isLoading: false
+      });
+
+    } catch {
+
+      set({
+        upcomingApproaches: [],
+        isLoading: false
+      });
     }
+  },
+
+  //////////////////////////////////////////////////////
+  // HAZARDOUS
+  //////////////////////////////////////////////////////
+  fetchHazardousAsteroids: async (limit = 5) => {
+
+    try {
+
+      const res = await asteroidAPI.getHazardous(limit);
+
+      set({
+        hazardousAsteroids: res.data?.asteroids ?? []
+      });
+
+    } catch {
+
+      set({ hazardousAsteroids: [] });
+    }
+  },
+
+  //////////////////////////////////////////////////////
+  // STATS
+  //////////////////////////////////////////////////////
+  fetchAsteroidStats: async () => {
+
+    try {
+
+      const res = await asteroidAPI.getStats();
+
+      set({
+        stats: res.data?.stats ?? {
+          total: 0,
+          hazardous: 0,
+          safe: 0,
+          averageRiskScore: 0
+        }
+      });
+
+    } catch {}
   }
 }));
 
-/**
- * Watchlist Store - Manages user's watched asteroids
- */
+
+//////////////////////////////////////////////////////
+// ✅ WATCHLIST STORE
+//////////////////////////////////////////////////////
+
 export const useWatchlistStore = create((set) => ({
   watchlist: [],
-  watchlistStats: null,
   isLoading: false,
   error: null,
 
   fetchWatchlist: async () => {
-    set({ isLoading: true, error: null });
+
+    set({ isLoading: true });
+
     try {
-      const response = await watchlistAPI.getWatchlist();
-      set({ watchlist: response.data.watchlist, isLoading: false });
-      return response.data.watchlist;
-    } catch (error) {
-      set({ error: error.message, isLoading: false });
+
+      const res = await watchlistAPI.getWatchlist();
+
+      set({
+        watchlist: res.data?.watchlist ?? [],
+        isLoading: false
+      });
+
+    } catch (err) {
+
+      set({
+        error: err.message,
+        isLoading: false
+      });
     }
   },
 
-  addToWatchlist: async (asteroidData) => {
+  addToWatchlist: async (data) => {
+
     try {
-      const response = await watchlistAPI.addToWatchlist(asteroidData);
+
+      const res = await watchlistAPI.addToWatchlist(data);
+
       set((state) => ({
-        watchlist: [...state.watchlist, response.data.watchentry]
+        watchlist: [...state.watchlist, res.data]
       }));
-      return response.data.watchentry;
-    } catch (error) {
-      set({ error: error.response?.data?.error || 'Failed to add to watchlist' });
-      throw error;
-    }
-  },
 
-  removeFromWatchlist: async (watchlistId) => {
-    try {
-      await watchlistAPI.removeFromWatchlist(watchlistId);
-      set((state) => ({
-        watchlist: state.watchlist.filter((w) => w._id !== watchlistId)
-      }));
-    } catch (error) {
-      set({ error: error.message });
-      throw error;
-    }
-  },
-
-  fetchWatchlistStats: async () => {
-    try {
-      const response = await watchlistAPI.getStats();
-      set({ watchlistStats: response.data.stats });
-      return response.data.stats;
-    } catch (error) {
-      console.error('Failed to fetch watchlist stats:', error);
+    } catch (err) {
+      console.error(err);
     }
   }
 }));
 
-/**
- * Alert Store - Manages user alerts
- */
+
+//////////////////////////////////////////////////////
+// ✅ ALERT STORE
+//////////////////////////////////////////////////////
+
 export const useAlertStore = create((set) => ({
   alerts: [],
-  alertStats: null,
   unreadCount: 0,
   isLoading: false,
   error: null,
 
-  fetchAlerts: async (limit = 20, offset = 0, filters = {}) => {
-    set({ isLoading: true, error: null });
+  fetchAlerts: async (limit = 5) => {
+
+    set({ isLoading: true });
+
     try {
-      const response = await alertAPI.getAlerts(limit, offset, filters);
+
+      const res = await alertAPI.getAlerts(limit);
+
       set({
-        alerts: response.data.alerts,
-        unreadCount: response.data.unreadCount,
+        alerts: res.data?.alerts ?? [],
+        unreadCount: res.data?.unreadCount ?? 0,
         isLoading: false
       });
-      return response.data;
-    } catch (error) {
-      set({ error: error.message, isLoading: false });
+
+    } catch (err) {
+
+      set({
+        error: err.message,
+        isLoading: false
+      });
     }
   },
 
-  markAsRead: async (alertId) => {
-    try {
-      await alertAPI.markAsRead(alertId);
-      set((state) => ({
-        alerts: state.alerts.map((a) =>
-          a._id === alertId ? { ...a, isRead: true } : a
-        ),
-        unreadCount: Math.max(0, state.unreadCount - 1)
-      }));
-    } catch (error) {
-      console.error('Failed to mark alert as read:', error);
-    }
-  },
-
-  markAllAsRead: async () => {
-    try {
-      await alertAPI.markAllAsRead();
-      set((state) => ({
-        alerts: state.alerts.map((a) => ({ ...a, isRead: true })),
-        unreadCount: 0
-      }));
-    } catch (error) {
-      console.error('Failed to mark all as read:', error);
-    }
-  },
-
-  deleteAlert: async (alertId) => {
-    try {
-      await alertAPI.deleteAlert(alertId);
-      set((state) => ({
-        alerts: state.alerts.filter((a) => a._id !== alertId)
-      }));
-    } catch (error) {
-      console.error('Failed to delete alert:', error);
-    }
-  },
-
-  addAlert: (alert) => {
+  // ⭐ SOCKET SUPPORT
+  addAlert: (alert) =>
     set((state) => ({
       alerts: [alert, ...state.alerts],
       unreadCount: state.unreadCount + 1
-    }));
-  },
-
-  fetchAlertStats: async () => {
-    try {
-      const response = await alertAPI.getStats();
-      set({ alertStats: response.data.stats });
-      return response.data.stats;
-    } catch (error) {
-      console.error('Failed to fetch alert stats:', error);
-    }
-  }
+    }))
 }));
-
-export default {
-  useAuthStore,
-  useAsteroidStore,
-  useWatchlistStore,
-  useAlertStore
-};

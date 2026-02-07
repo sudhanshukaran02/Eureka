@@ -1,4 +1,4 @@
-import '@/styles/index.css';
+import './styles/index.css';
 import { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { ToastContainer } from 'react-toastify';
