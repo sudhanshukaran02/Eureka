@@ -1,0 +1,72 @@
+@import 'tailwindcss/base';
+@import 'tailwindcss/components';
+@import 'tailwindcss/utilities';
+
+* {
+  @apply antialiased;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  @apply bg-gradient-cosmic;
+}
+
+/* Scrollbar Styling */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  @apply bg-space-900;
+}
+
+::-webkit-scrollbar-thumb {
+  @apply bg-cosmic-purple rounded-lg;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  @apply bg-cosmic-cyan;
+}
+
+/* Animations */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.fade-in {
+  animation: fadeIn 0.3s ease-in;
+}
+
+/* Custom Focus Styles */
+input:focus,
+textarea:focus,
+select:focus {
+  @apply outline-none ring-2 ring-cosmic-cyan ring-opacity-50;
+}
+
+/* Button Transitions */
+button {
+  @apply transition duration-200;
+}
+
+button:active {
+  @apply scale-95;
+}
+
+/* Card Hover Effects */
+.card {
+  @apply transition duration-300;
+}
+
+.card:hover {
+  @apply shadow-lg shadow-cosmic-purple/20;
+}
